@@ -1,0 +1,5 @@
+FMS v1.9 — merged, refactored local test candidate
+56 PHP source files: php -l passed.
+13 independent PHP rule checks passed: decimal quantity conversion, invalid input, historical balance timeline.
+Laravel/PHPUnit, database integration, browser rendering, MySQL concurrency and security testing NOT executed in this environment. Composer and PDO SQLite/MySQL unavailable.
+No production readiness claim. No schema changes from Update 02. No credentials, database, vendor or node_modules included.

@@ -1,0 +1,1 @@
+@if($errors->any())<div role="alert" class="notice"><strong>يرجى مراجعة البيانات</strong><ul class="list-disc pr-5 mt-2">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif

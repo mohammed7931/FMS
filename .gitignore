@@ -1,0 +1,14 @@
+/.env
+/.env.*
+!/.env.example
+/vendor/
+/node_modules/
+/public/build/
+/public/hot
+/public/storage
+/database/*.sqlite*
+/storage/*.key
+/storage/logs/*.log
+/.phpunit.cache/
+/.phpunit.result.cache
+/auth.json

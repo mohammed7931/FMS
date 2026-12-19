@@ -1,0 +1,8 @@
+<?php
+namespace App\Http\Controllers;
+use App\Services\{ReportService,SettingsService,XlsxExport};
+use Illuminate\Http\Request;
+class ReportController {
+    public function print(Request $request,ReportService $reports,SettingsService $settings){return view('reports.print',['data'=>$reports->build($request->query()),'settings'=>$settings]);}
+    public function excel(Request $request,ReportService $reports,XlsxExport $export){$d=$reports->build($request->query());$summary=[['نوع الوقود','افتتاحي (لتر)','وارد','مصروف','ختامي']];foreach($d['totals'] as $t)$summary[]=[$t['fuel'],$t['opening']===null?'—':$t['opening']/100,$t['in']/100,$t['out']/100,$t['closing']===null?'—':$t['closing']/100];$rows=[['رقم العملية','التاريخ','الحركة','الجهة','الوقود','النقطة','المستفيد','المسؤول','الكمية (لتر)','المسجل','ملاحظات']];foreach($d['rows'] as $r)$rows[]=[$r->operation_no,$r->effective_date,$r->kind==='receipt'?'وارد':'مصروف',$r->source_snapshot,$r->fuel,$r->location_snapshot,$r->asset_snapshot,$r->responsible_snapshot,$r->quantity_cl/100,$r->creator_snapshot,$r->notes];$sites=[['النقطة / الوقود','لتر']];foreach($d['sites'] as $n=>$v)$sites[]=[$n,$v/100];$assets=[['المستفيد / الوقود','لتر']];foreach($d['assets'] as $n=>$v)$assets[]=[$n,$v/100];$sheets=['ملخص'=>$summary,'العمليات'=>$rows,'النقاط'=>$sites,'المستفيدون'=>$assets];if(!$d['consumption']){$balances=[['الجهة','الوقود','افتتاحي','ختامي']];foreach($d['accounts'] as $a)$balances[]=[$a->name,$a->fuel,$a->opening/100,$a->closing/100];$sheets['الأرصدة']=$balances;}return response($export->make($sheets),200,['Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition'=>'attachment; filename="FMS-report.xlsx"']);}
+}

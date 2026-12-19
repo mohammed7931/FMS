@@ -1,0 +1,22 @@
+<?php
+namespace Tests\Feature;
+use App\Models\{User,Role};
+use App\Services\MasterDataService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Auth\Access\AuthorizationException;
+use Tests\TestCase;
+class FoundationTest extends TestCase {
+    use RefreshDatabase;
+    protected function setUp(): void { parent::setUp(); $this->seed(); $this->withoutVite(); }
+    private function actor(string $role,bool $active=true): User {
+        $user=new User(['name'=>'Test User','email'=>$role.'@example.test','password'=>'test-password-123']);
+        $user->role_id=Role::where('code',$role)->value('id'); $user->is_active=$active; $user->save(); return $user;
+    }
+    public function test_guest_cannot_view_dashboard(): void { $this->get('/dashboard')->assertRedirect('/login'); }
+    public function test_management_cannot_access_master(): void { $this->actingAs($this->actor('management'))->get('/master/sources')->assertForbidden(); }
+    public function test_management_cannot_call_service(): void { $this->expectException(AuthorizationException::class); app(MasterDataService::class)->save($this->actor('management'),'sources',null,['name'=>'Donor']); }
+    public function test_disabled_user_cannot_log_in(): void { $user=$this->actor('admin',false); $this->post('/login',['email'=>$user->email,'password'=>'test-password-123'])->assertSessionHasErrors('email'); $this->assertGuest(); }
+    public function test_donor_creates_two_zero_balances_and_audit(): void { $id=app(MasterDataService::class)->save($this->actor('fuel_officer'),'sources',null,['name'=>'Donor']); $this->assertSame(2,DB::table('funding_balances')->where('funding_source_id',$id)->where('balance_cl',0)->count()); $this->assertDatabaseHas('audit_logs',['entity_type'=>'funding_sources','entity_id'=>$id,'event'=>'master.created']); }
+    public function test_no_projects_table(): void { $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('projects')); }
+}
