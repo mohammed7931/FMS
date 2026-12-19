@@ -1,8 +1,8 @@
 <?php
 return [
     'baseline' => '1.9',
-    // A short test password is allowed only in local/testing environments.
-    'password_min_length' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true) ? 6 : 15,
+    // Minimum password length for all environments.
+    'password_min_length' => 6,
     'business_timezone' => env('FMS_BUSINESS_TIMEZONE', 'Asia/Gaza'),
     'roles' => ['admin' => 'مدير النظام', 'fuel_officer' => 'موظف الوقود', 'management' => 'الإدارة'],
     'fuels' => ['diesel' => 'سولار', 'petrol' => 'بنزين'],
