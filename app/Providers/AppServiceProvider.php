@@ -10,6 +10,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void {}
     public function boot(): void
     {
+        if ($this->app->environment('production')) {
+            \Illuminate\Support\Facades\URL::forceHttps();
+        }
+
         Gate::define('fms.view', fn(User $user) => $user->hasRole('admin','fuel_officer','management'));
         Gate::define('fms.master', fn(User $user) => $user->hasRole('admin','fuel_officer'));
         Gate::define('fms.post', fn(User $user) => $user->hasRole('admin','fuel_officer'));
