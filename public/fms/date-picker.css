@@ -1,0 +1,31 @@
+.fms-date { min-width: 0; width: 100%; container-type: inline-size; }
+.fms-date-control { position: relative; --icon-width: 2.25rem; }
+.fms-date-control input {
+    display: block; box-sizing: border-box; width: 100%; padding-right: var(--icon-width);
+    text-align: center; cursor: pointer; font-size: .875rem; font-variant-numeric: tabular-nums;
+}
+.fms-date-control.is-clearable input { padding-left: var(--icon-width); }
+.fms-date-control button {
+    position: absolute; top: 1px; bottom: 1px; right: 1px; width: var(--icon-width);
+    display: grid; place-items: center; background: transparent; border: none;
+    color: #f5b942; font-size: 1.125rem; border-radius: .5rem;
+}
+.fms-date-control .fms-date-clear { left: 1px; right: auto; }
+.fms-date-control button:hover { background: rgb(245 185 66 / 10%); }
+@container (max-width: 160px) {
+    .fms-date-control { --icon-width: 1.6rem; }
+    .fms-date-control input { font-size: .78rem; }
+}
+.fms-date-panel {
+    color: #f4f5f6; background: #20262b; border: 1px solid #485259;
+    margin: auto; width: min(23rem, 96vw); padding: 0; border-radius: 1rem;
+}
+.fms-date-panel::backdrop { background: rgb(0 0 0 / 60%); }
+.fms-date-body { padding: 1rem; display: grid; gap: .875rem; }
+.fms-date-body :is(header,footer,.fms-decades) { display: flex; align-items: center; justify-content: space-between; }
+.fms-date-body button { color: #f5b942; padding: .4rem .6rem; border-radius: .5rem; min-height: 2.5rem; }
+.fms-date-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
+.fms-date-grid[data-step="day"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.fms-date-grid button { background: #30383e; color: inherit; padding-inline: 0; }
+.fms-date-body button:is(:hover,:focus-visible,[aria-pressed="true"]):enabled { background: #f5b942; color: #181c20; }
+.fms-date-body button:disabled { opacity: .35; }
