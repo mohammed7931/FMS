@@ -14,6 +14,32 @@ class FoundationTest extends TestCase {
         $user->role_id=Role::where('code',$role)->value('id'); $user->is_active=$active; $user->save(); return $user;
     }
     public function test_guest_cannot_view_dashboard(): void { $this->get('/dashboard')->assertRedirect('/login'); }
+    public function test_session_prompt_can_resume_without_navigation(): void
+    {
+        $user = $this->actor('admin');
+        $this->actingAs($user)->get('/dashboard')->assertOk()->assertSee('إكمال الجلسة');
+        $this->getJson('/session/status')->assertOk()->assertJsonPath('user', $user->id);
+        $this->withSession(['fms_last_activity' => time() - 7300])
+            ->getJson('/session/status')->assertOk()->assertJsonPath('user', null)
+            ->assertJsonStructure(['token', 'lifetime']);
+        $this->assertGuest();
+        $this->postJson('/login', ['email' => $user->email, 'password' => 'wrong'])
+            ->assertUnprocessable();
+        $this->assertGuest();
+        $this->postJson('/login', ['email' => $user->email, 'password' => 'test-password-123'])
+            ->assertOk()->assertJsonPath('user', $user->id)->assertJsonPath('token', csrf_token());
+        $this->assertAuthenticatedAs($user);
+        $this->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_idle_livewire_request_stops_before_processing(): void
+    {
+        $this->actingAs($this->actor('admin'))->withSession(['fms_last_activity' => time() - 7300])
+            ->withHeader('X-Livewire', '')->post('/livewire/update')
+            ->assertUnauthorized()->assertJsonPath('expired', true);
+        $this->assertGuest();
+    }
     public function test_management_cannot_access_master(): void { $this->actingAs($this->actor('management'))->get('/master/sources')->assertForbidden(); }
     public function test_management_cannot_call_service(): void { $this->expectException(AuthorizationException::class); app(MasterDataService::class)->save($this->actor('management'),'sources',null,['name'=>'Donor']); }
     public function test_disabled_user_cannot_log_in(): void { $user=$this->actor('admin',false); $this->post('/login',['email'=>$user->email,'password'=>'test-password-123'])->assertSessionHasErrors('email'); $this->assertGuest(); }

@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureActiveUser;
 use App\Livewire\{Dashboard,MasterData,Operations,Inventory,Reports,Users,Settings,Audits};
 use Illuminate\Support\Facades\Route;
 Route::redirect('/','/dashboard');
+Route::get('/session/status', [AuthController::class, 'status'])->name('session.status');
 Route::get('/brand/logo',[BrandController::class,'show'])->name('brand.logo');
 Route::middleware('guest')->group(function(){Route::view('/login','auth.login')->name('login');Route::post('/login',[AuthController::class,'store'])->middleware('throttle:20,1')->name('login.store');});
 Route::post('/logout',[AuthController::class,'destroy'])->middleware('auth')->name('logout');

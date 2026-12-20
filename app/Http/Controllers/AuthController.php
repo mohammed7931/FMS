@@ -7,6 +7,21 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 class AuthController
 {
+    public function status(Request $request)
+    {
+        abort_unless($request->expectsJson(), 404);
+        if ($request->user() && !$request->user()->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+        return response()->json([
+            'user' => $request->user()?->getKey(),
+            'token' => csrf_token(),
+            'lifetime' => config('session.lifetime') * 60,
+        ]);
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate(['email'=>'required|email|max:254','password'=>'required|string|max:128']);
@@ -18,6 +33,9 @@ class AuthController
             throw ValidationException::withMessages(['email'=>'بيانات الدخول غير صحيحة.']);
         }
         RateLimiter::clear($key); $request->session()->regenerate();
+        if ($request->expectsJson()) {
+            return $this->status($request);
+        }
         return redirect()->intended(route('dashboard'));
     }
     public function destroy(Request $request)
