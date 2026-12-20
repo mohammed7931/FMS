@@ -9,6 +9,29 @@ use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 class FuelLedgerTest extends TestCase {
     use RefreshDatabase;
+    public function test_audit_compares_only_changed_fields_for_each_correction(): void
+    {
+        $this->postFuelOperation('receipt', $this->a, '100');
+        $id = DB::table('fuel_operations')->value('id');
+        $input = $this->input('receipt', $this->b, '75.25') + ['reason' => 'Wrong quantity and donor'];
+        $service = app(FuelOperationService::class);
+        $service->post($this->admin, 'receipt', $input, (string) Str::uuid(), [], $id, 1);
+        $first = DB::table('audit_logs')->where('event', 'operation.corrected')->value('id');
+        $fuel = DB::table('fuel_types')->where('id', '!=', $this->fuel)->first();
+        $input['fuel'] = $fuel->id;
+        $input['method'] = 'purchase';
+        $input['notes'] = 'Updated note';
+        $service->post($this->admin, 'receipt', $input, (string) Str::uuid(), [], $id, 2);
+        $second = DB::table('audit_logs')->where('event', 'operation.corrected')->max('id');
+
+        \Livewire\Livewire::test(\App\Livewire\Audits::class)
+            ->call('inspect', $first)
+            ->assertSeeHtmlInOrder(['قبل التصحيح', 'بعد التصحيح', 'Donor A', 'Donor B', '100.00 لتر', '75.25 لتر'])
+            ->assertDontSee('نوع الوقود')->assertDontSee('طريقة الحصول')->assertDontSee('request_hash')
+            ->call('inspect', $second)
+            ->assertSeeHtmlInOrder(['نوع الوقود', $fuel->name, 'تبرع', 'شراء', 'الملاحظات', 'Updated note'])
+            ->assertDontSee('75.25 لتر')->assertDontSee('الجهة المانحة')->assertDontSee('request_key');
+    }
     private User $admin; private int $a;private int $b;private int $fuel;private int $point;private int $vehicle;
     protected function setUp():void{parent::setUp();$this->seed();$this->withoutVite();$this->admin=$this->user('admin');$this->actingAs($this->admin);$m=app(MasterDataService::class);$this->a=$m->save($this->admin,'sources',null,['name'=>'Donor A']);$this->b=$m->save($this->admin,'sources',null,['name'=>'Donor B']);$this->fuel=DB::table('fuel_types')->where('code','diesel')->value('id');$this->point=$m->save($this->admin,'locations',null,['name'=>'Site','address'=>'Test']);$this->vehicle=$m->save($this->admin,'vehicles',null,['plate_number'=>'1234','responsible_person'=>'Driver','location_id'=>$this->point,'fuel_type_id'=>$this->fuel]);}
     private function user(string $role):User{$u=new User(['name'=>$role,'email'=>$role.'@example.test','password'=>'test-password-123']);$u->role_id=Role::where('code',$role)->value('id');$u->is_active=true;$u->save();return $u;}
