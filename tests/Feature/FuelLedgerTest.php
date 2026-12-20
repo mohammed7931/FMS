@@ -9,6 +9,45 @@ use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 class FuelLedgerTest extends TestCase {
     use RefreshDatabase;
+    public function test_audit_opens_posted_and_master_details_inline_and_closes_them(): void
+    {
+        $this->postFuelOperation('receipt', $this->a, '125');
+        $this->postFuelOperation('issue', $this->a, '15');
+        $posted = DB::table('audit_logs')->where('event', 'operation.posted')->orderBy('id')->pluck('id');
+        $vehicle = DB::table('audit_logs')->where('entity_type', 'vehicles')->value('id');
+        app(MasterDataService::class)->save($this->admin, 'locations', $this->point,
+            ['name' => 'New site', 'address' => 'Test']);
+        $edit = DB::table('audit_logs')->where('event', 'master.updated')->value('id');
+
+        \Livewire\Livewire::test(\App\Livewire\Audits::class)
+            ->call('inspect', $posted[0])
+            ->assertSeeHtmlInOrder(['wire:key="changes-'.$posted[0].'"', 'وارد', '125.00 لتر', 'تبرع', 'master.created'])
+            ->assertDontSee('request_hash')->assertDontSee('قبل التعديل')
+            ->call('inspect', $posted[1])
+            ->assertSee('صرف')->assertSee('15.00 لتر')->assertSee('Driver')->assertDontSee('125.00 لتر')
+            ->call('inspect', $vehicle)->assertSee('رقم اللوحة')->assertSee('1234')->assertDontSee('plate_key')
+            ->call('inspect', $edit)->assertSeeHtmlInOrder(['قبل التعديل', 'بعد التعديل', 'Site', 'New site'])
+            ->assertDontSee('العنوان')->assertDontSee('updated_at')
+            ->call('inspect', $edit)->assertSet('detail', null)->assertDontSee('New site')
+            ->call('inspect', $vehicle)->set('event', 'operation.posted')->assertSet('detail', null);
+    }
+
+    public function test_audit_formats_settings_and_user_status_without_sensitive_values(): void
+    {
+        $audit = app(\App\Services\AuditService::class);
+        $audit->append($this->admin, 'settings.updated', 'settings', 0,
+            ['show_logo' => true], ['show_logo' => false, 'logo_path' => 'internal-logo.png']);
+        $settings = DB::table('audit_logs')->max('id');
+        $audit->append($this->admin, 'user.status', 'users', 3, ['is_active' => true], ['is_active' => false]);
+        $status = DB::table('audit_logs')->max('id');
+        $audit->append($this->admin, 'user.password_reset', 'users', 3, null, ['password_changed' => true]);
+
+        \Livewire\Livewire::test(\App\Livewire\Audits::class)
+            ->call('inspect', $settings)->assertSee('إظهار الشعار')->assertSee('شعار جديد')->assertDontSee('internal-logo.png')
+            ->call('inspect', $status)->assertSeeHtmlInOrder(['الحالة', 'نشط', 'غير نشط'])
+            ->call('inspect', DB::table('audit_logs')->max('id'))->assertSee('تم تغيير كلمة المرور')
+            ->assertDontSee('password_changed');
+    }
     public function test_audit_compares_only_changed_fields_for_each_correction(): void
     {
         $this->postFuelOperation('receipt', $this->a, '100');

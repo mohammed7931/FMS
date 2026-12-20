@@ -6,6 +6,15 @@ use Illuminate\Support\Facades\DB;
 
 final class OperationChanges
 {
+    public static function posted(array $data): array
+    {
+        $data['fuel'] ??= DB::table('funding_balances as b')
+            ->join('fuel_types as f', 'f.id', '=', 'b.fuel_type_id')
+            ->where('b.id', $data['funding_balance_id'] ?? null)->value('f.name');
+        return ['نوع العملية' => isset($data['vehicle_id']) || isset($data['generator_id']) ? 'صرف' : 'وارد']
+            + self::fields($data);
+    }
+
     public static function fromAudit(object $entry): ?array
     {
         $before = json_decode($entry->before_data ?? '', true);
