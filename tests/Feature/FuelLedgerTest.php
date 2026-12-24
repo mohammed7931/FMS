@@ -9,6 +9,20 @@ use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 class FuelLedgerTest extends TestCase {
     use RefreshDatabase;
+    public function test_dashboard_uses_current_stock_and_limits_movement_totals_to_selected_period(): void
+    {
+        $input = $this->input('receipt', $this->a, '350');
+        $input['date'] = now(config('fms.business_timezone'))->subDays(12)->toDateString();
+        app(FuelOperationService::class)->post($this->admin, 'receipt', $input, (string) Str::uuid(), []);
+        $this->postFuelOperation('issue', $this->a, '10.25');
+        \Livewire\Livewire::test(\App\Livewire\Dashboard::class)
+            ->assertSee('339.75')->assertSee('10.25')
+            ->assertViewHas('periodRows', fn ($rows) => $rows->where('kind', 'receipt')->isEmpty())
+            ->set('period', '30')->assertSee('350.00')->assertSee('339.75')
+            ->assertViewHas('periodRows', fn ($rows) => $rows->where('kind', 'receipt')->sum('quantity_cl') === 35000)
+            ->assertSee('الحركات خلال آخر 30 يومًا');
+        $this->get('/inventory')->assertOk()->assertSee('متوفر')->assertSee('نافد');
+    }
     public function test_audit_opens_posted_and_master_details_inline_and_closes_them(): void
     {
         $this->postFuelOperation('receipt', $this->a, '125');

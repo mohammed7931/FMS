@@ -1,13 +1,17 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html data-theme="dark" lang="ar" dir="rtl">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>دخول | FMS</title>
     @vite('resources/css/app.css')
+    <x-interface />
 </head>
-<body class="min-h-screen bg-petroleum text-ink grid place-items-center p-4">
-    <main class="panel w-full max-w-md space-y-6 p-6 sm:p-8" aria-labelledby="login-title">
+<body>
+<div class="login-screen open">
+    <x-theme-toggle/>
+    <div class="login-form-side">
+    <main class="login-card space-y-6" aria-labelledby="login-title">
         <header class="space-y-3 text-center">
             <x-brand size="large" class="mx-auto"/>
             <div>
@@ -37,6 +41,7 @@
                         <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/>
                     </svg>
                     <input id="password" name="password" type="password" class="pr-10 placeholder:text-petrol" placeholder="أدخل كلمة المرور" required autocomplete="current-password" @error('password') aria-invalid="true" aria-describedby="password-error" @enderror>
+                    <button type="button" id="show-password" aria-controls="password">إظهار</button>
                 </div>
                 @error('password')<p id="password-error" class="field-error mt-1" role="alert">{{ $message }}</p>@enderror
             </div>
@@ -49,5 +54,24 @@
         </form>
         <p class="text-center text-xs text-petrol">الدخول للمستخدمين المصرح لهم فقط.</p>
     </main>
+    </div>
+    <aside class="login-visual-side">
+        <div class="login-visual-grid"></div>
+        <div class="login-visual-content">
+            <svg viewBox="0 0 480 202" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+                <path opacity=".35" d="M14 183h452M52 168h374M80 153h313M285 61h78l28 30v77h-50M364 62v35h27m-74-35v89m-15-72h-86v86"/>
+                <path d="M68 153V57Q68 29 96 29h170q28 0 28 28v96H68ZM56 153h251v15H56zM88 29V16h40v13m98 0V16h40v13M90 49h184M90 134h184M110 49v85m143-85v85"/>
+                <path fill="currentColor" fill-opacity=".18" d="M182 59c-25 33-29 35-24 49a26 26 0 0 0 49 0c5-14 0-16-25-49Z"/>
+                <path d="M318 111h72m-48 0v42m-24-24h11m40 0h21M48 135h20m-20 0v31h8"/>
+                @foreach([104,161,349] as $x)
+                    <circle cx="{{ $x }}" cy="166" r="17" fill="var(--bg-sidebar)"/><circle cx="{{ $x }}" cy="166" r="6"/>
+                @endforeach
+            </svg>
+            <span class="badge badge-brand" dir="ltr">FMS v{{ config('fms.baseline') }}</span>
+            <h2>إدارة الوقود والمخزون</h2>
+            <p>تابع أرصدة الوقود وحركة الوارد والمصروف لكل جهة ونقطة توزيع.</p>
+        </div>
+    </aside>
+</div>
 </body>
 </html>

@@ -14,6 +14,18 @@ class FoundationTest extends TestCase {
         $user->role_id=Role::where('code',$role)->value('id'); $user->is_active=$active; $user->save(); return $user;
     }
     public function test_guest_cannot_view_dashboard(): void { $this->get('/dashboard')->assertRedirect('/login'); }
+    public function test_redesigned_navigation_respects_staff_permissions(): void
+    {
+        $this->actingAs($this->actor('management'))->get('/dashboard')
+            ->assertOk()->assertSee('تبديل المظهر')->assertSee('سجل التدقيق')
+            ->assertSee('مخزون منخفض')->assertSee('لا يوجد رصيد متاح')
+            ->assertDontSee('تسجيل وقود وارد')->assertDontSee('تصحيح العمليات')
+            ->assertDontSee('href="'.route('settings').'"', false);
+
+        $this->actingAs($this->actor('fuel_officer'))->get('/dashboard')
+            ->assertOk()->assertSee('تسجيل وقود وارد')->assertSee('النقاط والمواقع')
+            ->assertDontSee('تصحيح العمليات')->assertDontSee('سجل التدقيق');
+    }
     public function test_session_prompt_can_resume_without_navigation(): void
     {
         $user = $this->actor('admin');

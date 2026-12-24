@@ -9,10 +9,13 @@
 @if($mode!=='correction'||$old)
 @if($old)<div class="grid md:grid-cols-2 gap-4">@foreach(['البيانات الأصلية'=>$original,'البيانات الحالية'=>$old] as $title=>$v)<section class="panel space-y-2"><h2 class="font-bold text-diesel">{{ $title }}</h2><div class="text-xs" dir="ltr">{{ $old->operation_no }}</div><dl class="grid grid-cols-2 gap-2 text-sm">@foreach(['التاريخ'=>$v->effective_date,'الجهة'=>$v->source_snapshot,'نوع الوقود'=>$v->fuel,'طريقة الحصول'=>$v->supply_method==='donation'?'تبرع':($v->supply_method==='purchase'?'شراء':null),'الكمية'=>number_format($v->quantity_cl/100,2).' لتر','النقطة'=>$v->location_snapshot,'المستفيد'=>$v->asset_snapshot,'المسؤول'=>$v->responsible_snapshot,'الموظف'=>$v->poster_snapshot,'وقت التسجيل'=>$v->created_at,'الملاحظات'=>$v->notes] as $label=>$val)<dt class="text-petrol">{{ $label }}</dt><dd>{{ $val??'—' }}</dd>@endforeach</dl></section>@endforeach</div>@endif
 <section class="panel space-y-4"><h2 class="font-bold">{{ $old?'البيانات بعد التصحيح':'تسجيل عملية جديدة' }}</h2>
-<form wire:submit="save" class="form-grid">
+<form wire:submit="save" class="form-grid operation-entry">
+<h3 class="full step">بيانات العملية</h3>
 <x-date-picker id="operation-date" label="تاريخ العملية" wire:model.live="form.date" :required="true" :past-only="true" />
 @if($kind==='receipt')<div><label>طريقة الحصول *</label><select wire:model="form.method"><option value="donation">تبرع</option><option value="purchase">شراء</option></select></div><div><label>نوع الوقود *</label><select wire:model.live="form.fuel" required><option value="">اختر نوع الوقود</option>@foreach($fuels as $f)<option value="{{ $f->id }}">{{ $f->name }}</option>@endforeach</select></div>
-@else<div><label for="issue-location">النقطة المستفيدة *</label>
+@else
+<h3 class="full step">بيانات المستفيد</h3>
+<div><label for="issue-location">النقطة المستفيدة *</label>
 <div class="flex gap-2">
     <x-searchable-select id="issue-location" model="form.location" :required="true"
         placeholder="ابحث عن نقطة أو اخترها"
@@ -26,15 +29,17 @@
         :options="$assets->map(fn($a)=>['value'=>(string)$a->id,'label'=>($a->plate_number??$a->name).(!empty($a->responsible_person)?' — '.$a->responsible_person:''),'search'=>$a->responsible_person??''])->all()"/><button type="button" class="btn-secondary" wire:click="startAdd('{{ $form['asset_type']==='vehicle'?'vehicles':'generators' }}')" aria-label="إضافة مستفيد">+</button></div></div>
 <div><label>نوع الوقود (تلقائي)</label><div class="panel py-2">{{ $fuels->firstWhere('id',$fuel)?->name??'—' }} @if($selected->responsible_person??false)<span class="text-petrol">· {{ $selected->responsible_person }}</span>@endif</div></div>
 @endif
+<h3 class="full step">الجهة المانحة والكمية</h3>
 <div><label for="operation-source">الجهة المانحة / مصدر الوقود *</label>
 <div class="flex gap-2">
     <x-searchable-select id="operation-source" model="form.source" :required="true"
         placeholder="ابحث عن جهة أو اخترها"
         :options="$sources->map(fn($source)=>['value'=>(string)$source->id,'label'=>$source->name.($balances->firstWhere('funding_source_id',$source->id)?' — '.number_format($balances->firstWhere('funding_source_id',$source->id)->balance_cl/100,2).' لتر':'')])->all()"/><button type="button" class="btn-secondary" wire:click="startAdd('sources')" aria-label="إضافة جهة">+</button></div></div>
-<div><label>الكمية (لتر) *</label><input type="number" step="0.01" min="0.01" wire:model.live.debounce.300ms="form.quantity" placeholder="0.00" required></div>
+<div><label for="op-quantity">الكمية (لتر) *</label><div class="quantity"><input id="op-quantity" type="number" step="0.01" min="0.01" wire:model.live.debounce.300ms="form.quantity" placeholder="0.00" required><span>لتر</span></div></div>
+<h3 class="full step">الملاحظات والمراجعة</h3>
 <div class="full"><label>ملاحظات</label><textarea wire:model="form.notes" maxlength="2000" placeholder="اختياري"></textarea></div>
 @if($old)<div class="full"><label>سبب التصحيح *</label><textarea wire:model="form.reason" required maxlength="1000"></textarea></div>@endif
-@if($preview)<div class="full panel"><h3 class="font-bold mb-2">معاينة أثر العملية على الرصيد (لتر)</h3><table class="data-table"><thead><tr><th>الحساب</th><th>قبل</th><th>بعد</th></tr></thead><tbody>@foreach($preview as $p)<tr><td>{{ $p['name'] }}</td><td>{{ number_format($p['before']/100,2) }}</td><td class="{{ $p['after']<0?'text-red-300':'text-diesel' }}">{{ number_format($p['after']/100,2) }}</td></tr>@endforeach</tbody></table><p class="hint">التحقق النهائي عند الحفظ يشمل التاريخ والأرصدة السابقة.</p></div>@endif
+@if($preview)<div class="full panel"><h3 class="font-bold mb-2">معاينة أثر العملية على الرصيد (لتر)</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>الحساب</th><th>قبل</th><th>بعد</th></tr></thead><tbody>@foreach($preview as $p)<tr><td>{{ $p['name'] }}</td><td>{{ number_format($p['before']/100,2) }}</td><td class="{{ $p['after']<0?'text-red-300':'text-diesel' }}">{{ number_format($p['after']/100,2) }}</td></tr>@endforeach</tbody></table></div><p class="hint">التحقق النهائي عند الحفظ يشمل التاريخ والأرصدة السابقة.</p></div>@endif
 @if($kind==='issue'&&$pointTotals->isNotEmpty())<div class="full hint">صرف النقطة في التاريخ المحدد: @foreach($pointTotals as $t) {{ $t->fuel }} {{ number_format($t->amount/100,2) }} لتر · @endforeach</div>@endif
 @if($kind==='issue'&&$account&&$amount>$account->balance_cl+($old&&$old->funding_balance_id==$account->id?$old->quantity_cl:0))<div class="notice full"><strong>رصيد الجهة غير كافٍ</strong><p>اختر جهة بديلة من نفس نوع الوقود؛ لا يتم التحويل تلقائيًا.</p>@foreach($balances->where('balance_cl','>=',$amount)->where('funding_source_id','!=',$account->funding_source_id) as $b)<div class="flex items-center justify-between gap-2 mt-2"><span>{{ $b->name }} — {{ number_format($b->balance_cl/100,2) }} لتر</span><button type="button" class="btn-secondary" wire:click="chooseSource({{ $b->funding_source_id }})">اختيار</button></div>@endforeach</div>@endif
 <div class="full"><button class="btn" type="submit" wire:loading.attr="disabled" wire:target="save,confirm"><x-icon name="{{ $old?'edit':($kind==='receipt'?'in':'out') }}"/>{{ $old?'حفظ التصحيح':'حفظ العملية' }}</button><span class="hint" wire:loading wire:target="save,confirm">جارٍ التحقق والحفظ…</span></div></form></section>

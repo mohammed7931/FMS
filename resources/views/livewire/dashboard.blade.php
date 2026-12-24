@@ -1,4 +1,150 @@
-<div class="space-y-5"><header class="flex flex-wrap items-center justify-between gap-3"><div><h1 class="page-heading">لوحة التحكم</h1><p class="hint">نظرة عامة على المخزون وحركة الوقود</p></div><div class="w-40"><select wire:model.live="period" aria-label="الفترة"><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يومًا</option></select></div></header>
-<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">@foreach(['diesel'=>'السولار','petrol'=>'البنزين'] as $code=>$label)<section class="panel"><div class="flex items-center justify-between stat-label">رصيد {{ $label }} <x-icon name="fuel"/></div><div @class(['stat-value mt-3','text-diesel'=>$code==='diesel','text-petrol'=>$code==='petrol'])>{{ number_format(($totals[$code]??0)/100,2) }} <small class="text-sm">لتر</small></div>@if(($totals[$code]??0)<=($thresholds[$code]??0))<div class="text-accent text-xs mt-3 flex items-center gap-1"><x-icon name="alert"/>مخزون منخفض</div>@endif</section>@endforeach @foreach(['receipt'=>['الوارد','in'],'issue'=>['المصروف','out']] as $kind=>[$label,$icon])<section class="panel"><div class="flex justify-between stat-label">{{ $label }} خلال الفترة <x-icon :name="$icon"/></div>@foreach(['diesel'=>'سولار','petrol'=>'بنزين'] as $code=>$name)<div class="mt-2 flex items-center justify-between"><span class="text-xs">{{ $name }}</span><strong class="{{ $code==='diesel'?'text-diesel':'text-petrol' }}">{{ number_format($periodRows->where('kind',$kind)->where('fuel_code',$code)->sum('quantity_cl')/100,2) }} L</strong></div>@endforeach</section>@endforeach</div>
-<div class="grid xl:grid-cols-[2fr_1fr] gap-4"><section class="panel space-y-3"><div class="flex flex-wrap justify-between"><h2 class="font-bold">الصرف اليومي (لتر)</h2><div class="flex gap-3 text-xs"><span class="text-diesel">● سولار</span><span class="text-petrol">● بنزين</span></div></div><div class="chart-wrap" dir="ltr">@foreach($chart as $day)<div class="chart-group"><div class="chart-bars"><div style="height:{{ $day['diesel']/$max*100 }}%;background:#f5b942" title="{{ number_format($day['diesel']/100,2) }} L"></div><div style="height:{{ $day['petrol']/$max*100 }}%;background:#84939e" title="{{ number_format($day['petrol']/100,2) }} L"></div></div><small class="text-petrol text-xs">{{ $day['date'] }}</small></div>@endforeach</div></section><section class="panel space-y-3"><h2 class="font-bold">إجراءات سريعة</h2>@can('fms.post')<a class="btn w-full" href="{{ route('operations','receipt') }}"><x-icon name="in"/>تسجيل وارد</a><a class="btn-secondary w-full" href="{{ route('operations','issue') }}"><x-icon name="out"/>صرف وقود</a>@endcan<a class="btn-secondary w-full" href="{{ route('reports') }}"><x-icon name="report"/>استخراج تقرير</a><a class="btn-secondary w-full" href="{{ route('inventory') }}"><x-icon name="stock"/>عرض المخزون</a></section></div>
-<div class="grid xl:grid-cols-[2fr_1fr] gap-4"><section class="panel"><h2 class="font-bold mb-3">أحدث العمليات</h2><x-operations-table :rows="$recent"/></section><section class="panel space-y-3"><h2 class="font-bold">أرصدة الجهات المانحة</h2>@forelse($accounts as $a)<div><div class="flex justify-between text-sm gap-2"><span>{{ $a->name }} · {{ $a->fuel }}</span><strong>{{ number_format($a->balance_cl/100,2) }} L</strong></div><div class="bar-track mt-2"><div class="bar-fill" style="width:{{ min(100,$a->balance_cl/max(1,max($totals?:[1]))*100) }}%"></div></div></div>@empty<p class="empty">لا توجد أرصدة.</p>@endforelse</section></div></div>
+<div class="dashboard">
+    @php
+        $now = now(config('fms.business_timezone'))->locale('ar');
+        $fuels = ['diesel'=>'السولار', 'petrol'=>'البنزين'];
+        $low = array_filter($fuels, fn($label, $code) => ($totals[$code] ?? 0) <= $thresholds[$code], ARRAY_FILTER_USE_BOTH);
+        $incoming = $periodRows->where('kind', 'receipt');
+        $outgoing = $periodRows->where('kind', 'issue');
+        $liters = fn($amount) => number_format($amount / 100, 2);
+        $metrics = [
+            ['رصيد السولار', $liters($totals['diesel'] ?? 0), 'fuel', 'لتر', 'الرصيد الحالي'],
+            ['رصيد البنزين', $liters($totals['petrol'] ?? 0), 'fuel', 'لتر', 'الرصيد الحالي'],
+            ['إجمالي الوارد', $liters($incoming->sum('quantity_cl')), 'in', 'لتر', $incoming->count().' عملية وارد'],
+            ['إجمالي المصروف', $liters($outgoing->sum('quantity_cl')), 'out', 'لتر', $outgoing->count().' عملية صرف'],
+            ['عدد العمليات', number_format($periodRows->count()), 'report', 'عملية', 'خلال الفترة المحددة'],
+            ['تنبيهات المخزون', count($low), 'alert', 'تنبيه', $low ? implode('، ', $low) : 'ضمن الحدود'],
+        ];
+    @endphp
+    <header class="dashboard-head">
+        <h1 class="page-heading">لوحة التحكم</h1>
+        <select wire:model.live="period" aria-label="الفترة">
+            <option value="7">آخر 7 أيام</option><option value="30">آخر 30 يومًا</option>
+        </select>
+    </header>
+    <section class="unified-card">
+        <div class="unified-hero-top">
+            <div>
+                <h2 class="hero-greeting-title">{{ $now->hour < 12 ? 'صباح الخير' : 'مساء الخير' }}، {{ auth()->user()->name }}</h2>
+                <div class="hero-greeting-date">{{ $now->translatedFormat('l، j F Y') }}</div>
+            </div>
+            <div class="ops-pill-row">
+                <span dir="ltr" class="badge badge-brand">FMS v{{ config('fms.baseline') }}</span>
+                <span class="badge badge-success"><span class="badge-dot"></span>جلسة نشطة</span>
+            </div>
+        </div>
+        @if($low)
+            <div class="unified-alert-bar">
+                <div class="action-alert-left"><x-icon name="alert"/><strong>مخزون منخفض</strong> {{ implode('، ', $low) }}</div>
+                <a class="btn-amber-cta" href="{{ route('inventory') }}">راجع الآن ←</a>
+            </div>
+        @endif
+        <div class="unified-qa-bar">
+            <span class="unified-qa-label">إجراءات سريعة</span>
+            @can('fms.post')
+                <a class="btn" href="{{ route('operations','receipt') }}"><x-icon name="in"/>تسجيل وقود وارد</a>
+                <a class="btn-secondary" href="{{ route('operations','issue') }}"><x-icon name="out"/>تسجيل وقود مصروف</a>
+            @endcan
+            <a class="btn-secondary" href="{{ route('inventory') }}"><x-icon name="stock"/>عرض المخزون</a>
+            <a class="btn-secondary" href="{{ route('reports') }}"><x-icon name="report"/>إنشاء تقرير</a>
+        </div>
+    </section>
+
+    <section class="unified-card">
+        <div class="unified-card-head"><h2 class="unified-card-title">ملخص الأرصدة والعمليات</h2><span class="unified-card-sub">الحركات خلال آخر {{ count($chart) === 30 ? '30 يومًا' : '7 أيام' }}</span></div>
+        <div class="unified-kpi-strip">
+            @foreach($metrics as [$label, $value, $icon, $unit, $description])
+                <div class="unified-kpi-cell">
+                    <div class="ukpi-head">{{ $label }}<x-icon :name="$icon"/></div>
+                    <div class="ukpi-val"><bdi>{{ $value }}</bdi> <small>{{ $unit }}</small></div>
+                    <div class="ukpi-foot">{{ $description }}</div>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="unified-card">
+        <div class="unified-card-head"><h2 class="unified-card-title">الحالة التشغيلية للوقود</h2><span class="unified-card-sub">الأرصدة الحالية وحركة الفترة باللتر</span></div>
+        <div class="unified-ops-split">
+            @foreach($fuels as $code => $label)
+                <article class="unified-ops-pane {{ $code === 'diesel' ? 'diesel' : 'gasoline' }}">
+                    <div class="ops-card-head">
+                        <h3 class="ops-card-title"><x-icon name="fuel"/>مخزون {{ $label }}</h3>
+                        <span class="badge {{ empty($totals[$code]) ? 'badge-danger' : (isset($low[$code]) ? 'badge-warning' : 'badge-success') }}">{{ empty($totals[$code]) ? 'نافد' : (isset($low[$code]) ? 'منخفض' : 'متوفر') }}</span>
+                    </div>
+                    <div class="ops-inner-box">
+                        <div class="ops-inner-top">
+                            <div><strong>الرصيد المتاح</strong><div class="hint">الحد الأدنى {{ $liters($thresholds[$code]) }} لتر</div></div>
+                            <div class="ops-metric-box"><bdi class="ops-metric-val">{{ $liters($totals[$code] ?? 0) }}</bdi> لتر</div>
+                        </div>
+                        <div class="flow-pair">
+                            <span><x-icon name="in"/>وارد <bdi>{{ $liters($incoming->where('fuel_code',$code)->sum('quantity_cl')) }}</bdi></span>
+                            <span><x-icon name="out"/>مصروف <bdi>{{ $liters($outgoing->where('fuel_code',$code)->sum('quantity_cl')) }}</bdi></span>
+                        </div>
+                    </div>
+                </article>
+            @endforeach
+        </div>
+    </section>
+
+    <section class="unified-card">
+        <div class="unified-card-head"><h2 class="unified-card-title">تحليل حركة الوقود</h2><span class="unified-card-sub">الكميات باللتر</span></div>
+        <div class="unified-charts-grid">
+            <div class="unified-chart-cell">
+                <div class="uchart-head"><h3 class="uchart-title">الصرف اليومي</h3><div class="chart-key"><span>● سولار</span><span>● بنزين</span></div></div>
+                @if($outgoing->isEmpty())
+                    <p class="empty">لا توجد عمليات صرف خلال الفترة.</p>
+                @else
+                    <div class="chart-wrap" dir="ltr">
+                        @foreach($chart as $day)
+                            <div class="chart-group">
+                                <div class="chart-bars">
+                                    @foreach($fuels as $code => $label)
+                                        <div class="{{ $code }}" style="height:{{ $day[$code] / $max * 100 }}%" title="{{ $label }} · {{ $liters($day[$code]) }} لتر"></div>
+                                    @endforeach
+                                </div>
+                                <small>{{ $day['date'] }}</small>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+            <div class="unified-chart-cell">
+                <h3 class="uchart-title">الوارد والمصروف خلال الفترة</h3>
+                @php($peak = max(1, $incoming->sum('quantity_cl'), $outgoing->sum('quantity_cl')))
+                @foreach(['الوارد'=>$incoming, 'المصروف'=>$outgoing] as $label=>$rows)
+                    <div class="meter"><div>{{ $label }} <bdi>{{ $liters($rows->sum('quantity_cl')) }}</bdi></div>
+                        <div class="bar-track"><div class="bar-fill" style="background:var(--chart-{{ $loop->first ? 'in' : 'out' }});width:{{ $rows->sum('quantity_cl') / $peak * 100 }}%"></div></div>
+                    </div>
+                @endforeach
+            </div>
+            <div class="unified-chart-cell">
+                <h3 class="uchart-title">أرصدة الجهات المانحة</h3>
+                <div class="donor-list">
+                    @forelse(collect($accounts)->sortByDesc('balance_cl') as $a)
+                        <div class="meter"><div>{{ $a->name }} · {{ $a->fuel }} <bdi>{{ $liters($a->balance_cl) }}</bdi></div>
+                            <div class="bar-track"><div class="bar-fill" style="width:{{ $a->balance_cl / max(1,array_sum($totals)) * 100 }}%"></div></div>
+                        </div>
+                    @empty
+                        <p class="empty">لا توجد أرصدة.</p>
+                    @endforelse
+                </div>
+            </div>
+            <div class="unified-chart-cell">
+                <h3 class="uchart-title">توزيع الرصيد الحالي</h3>
+                @if(array_sum($totals))
+                    @php($percent = round(($totals['diesel'] ?? 0) * 100 / array_sum($totals), 1))
+                    <div class="split-chart">
+                        <div class="ring" style="--share:{{ $percent }}%"><bdi>{{ $liters(array_sum($totals)) }}</bdi></div>
+                        <div class="chart-key"><span>● سولار {{ $percent }}%</span><span>● بنزين {{ 100 - $percent }}%</span></div>
+                    </div>
+                @else
+                    <p class="empty">لا يوجد رصيد متاح.</p>
+                @endif
+            </div>
+        </div>
+    </section>
+    <section class="unified-card">
+        <div class="unified-card-head"><h2 class="unified-card-title">أحدث العمليات</h2><a class="text-diesel" href="{{ route('inventory') }}">دفتر الحركات ←</a></div>
+        <x-operations-table :rows="$recent"/>
+    </section>
+</div>
